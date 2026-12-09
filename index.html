@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#2a75bb">
+  <meta name="description" content="Aplicación de cultura digital con sonido y vibración.">
+  <title>App Cultura Digital - Vibración y Sonido</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; padding: 24px;
+      display: flex; justify-content: center; align-items: center;
+      font-family: Arial, sans-serif; color: white; text-align: center;
+      background:
+        linear-gradient(rgba(0,0,0,.62), rgba(0,0,0,.72)),
+        radial-gradient(circle at top, #3979b9, #101b35 70%);
+    }
+    .card {
+      width: min(100%, 380px); padding: 30px 24px;
+      background: rgba(0,0,0,.78); border: 3px solid #ffcb05;
+      border-radius: 22px; box-shadow: 0 10px 28px rgba(0,0,0,.4);
+    }
+    h1 { margin: 0 0 24px; color: #ffcb05; font-size: 25px;
+         text-shadow: 2px 2px #3b4cca; }
+    .switch-container {
+      margin: 22px 0; display: flex; justify-content: center;
+      align-items: center; gap: 15px; font-size: 18px;
+    }
+    .switch { position: relative; display: inline-block; width: 60px; height: 34px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; inset: 0; cursor: pointer;
+      background: #777; transition: .25s; border-radius: 34px;
+    }
+    .slider::before {
+      content: ""; position: absolute; width: 26px; height: 26px;
+      left: 4px; bottom: 4px; background: white;
+      transition: .25s; border-radius: 50%;
+    }
+    .switch input:checked + .slider { background: #3b4cca; }
+    .switch input:checked + .slider::before { transform: translateX(26px); }
+    button {
+      width: 100%; margin-top: 14px; padding: 13px 20px;
+      border: 0; border-radius: 10px; background: #ffcb05;
+      color: #244f91; font-size: 18px; font-weight: bold;
+      cursor: pointer; box-shadow: 0 4px #c7a004;
+    }
+    button:active { transform: translateY(3px); box-shadow: 0 1px #c7a004; }
+    button:focus-visible, input:focus-visible + .slider {
+      outline: 3px solid white; outline-offset: 3px;
+    }
+    #estado { min-height: 24px; margin: 18px 0 0; font-size: 14px; color: #eee; }
+    .nota { margin-top: 20px; color: #ccc; font-size: 12px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>¡App Cultura Digital! 🐾</h1>
+
+    <div class="switch-container">
+      <label for="toggleFunc">Activar función:</label>
+      <label class="switch">
+        <input type="checkbox" id="toggleFunc" checked>
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <button id="probarBtn" type="button">¡Probar sonido y vibración!</button>
+    <button id="instalarBtn" type="button" hidden>Instalar aplicación</button>
+    <p id="estado" role="status" aria-live="polite">La función está activada.</p>
+    <p class="nota">El sonido se genera en tu dispositivo. La vibración depende de que tu navegador y celular la admitan.</p>
+  </main>
+
+  <script>
+    const interruptor = document.getElementById("toggleFunc");
+    const boton = document.getElementById("probarBtn");
+    const estado = document.getElementById("estado");
+    const instalarBtn = document.getElementById("instalarBtn");
+    let eventoInstalacion = null;
+
+    interruptor.addEventListener("change", () => {
+      estado.textContent = interruptor.checked
+        ? "La función está activada."
+        : "La función está desactivada.";
+    });
+
+    async function reproducirTono() {
+      const AudioContexto = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContexto) {
+        throw new Error("Este navegador no admite Web Audio API.");
+      }
+
+      const contexto = new AudioContexto();
+      if (contexto.state === "suspended") await contexto.resume();
+
+      const oscilador = contexto.createOscillator();
+      const volumen = contexto.createGain();
+
+      oscilador.type = "sine";
+      oscilador.frequency.setValueAtTime(660, contexto.currentTime);
+      oscilador.frequency.setValueAtTime(880, contexto.currentTime + 0.16);
+      volumen.gain.setValueAtTime(0.0001, contexto.currentTime);
+      volumen.gain.exponentialRampToValueAtTime(0.18, contexto.currentTime + 0.02);
+      volumen.gain.exponentialRampToValueAtTime(0.0001, contexto.currentTime + 0.42);
+
+      oscilador.connect(volumen);
+      volumen.connect(contexto.destination);
+      oscilador.start();
+      oscilador.stop(contexto.currentTime + 0.45);
+      oscilador.addEventListener("ended", () => contexto.close());
+    }
+
+    boton.addEventListener("click", async () => {
+      if (!interruptor.checked) {
+        estado.textContent = "La función está desactivada. Actívala para probar.";
+        return;
+      }
+
+      const avisos = [];
+      try {
+        await reproducirTono();
+        avisos.push("sonido reproducido");
+      } catch (error) {
+        console.error(error);
+        avisos.push("no se pudo reproducir el sonido");
+      }
+
+      if ("vibrate" in navigator) {
+        const vibro = navigator.vibrate(500);
+        avisos.push(vibro ? "vibración solicitada" : "vibración no disponible");
+      } else {
+        avisos.push("este navegador no admite vibración");
+      }
+
+      estado.textContent = avisos.join(" · ");
+    });
+
+    window.addEventListener("beforeinstallprompt", (evento) => {
+      evento.preventDefault();
+      eventoInstalacion = evento;
+      instalarBtn.hidden = false;
+    });
+
+    instalarBtn.addEventListener("click", async () => {
+      if (!eventoInstalacion) return;
+      eventoInstalacion.prompt();
+      await eventoInstalacion.userChoice;
+      eventoInstalacion = null;
+      instalarBtn.hidden = true;
+    });
+
+    window.addEventListener("appinstalled", () => {
+      estado.textContent = "¡Aplicación instalada!";
+      instalarBtn.hidden = true;
+    });
+
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./service-worker.js")
+          .catch(error => console.error("No se pudo registrar el Service Worker:", error));
+      });
+    }
+  </script>
+</body>
+</html>
